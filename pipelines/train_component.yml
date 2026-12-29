@@ -1,0 +1,36 @@
+$schema: https://azuremlschemas.azureedge.net/latest/commandComponent.schema.json
+
+type: command
+name: it_support_train
+display_name: IT Support Model Training
+version: 1
+
+description: Train the baseline IT support ticket classifier.
+
+code: ../src
+
+inputs:
+  train_data:
+    type: uri_file
+
+outputs:
+  model_output:
+    type: uri_folder
+
+environment:
+  image: mcr.microsoft.com/azureml/openmpi4.1.0-ubuntu22.04
+  conda_file:
+    channels:
+      - conda-forge
+    dependencies:
+      - python=3.10
+      - pip
+      - pip:
+          - pandas
+          - scikit-learn
+          - joblib
+
+command: >-
+  python train.py
+  --train-data ${{inputs.train_data}}
+  --output-dir ${{outputs.model_output}}
