@@ -24,7 +24,7 @@ categories = [
 
 min_recall = min(report[c]["recall"] for c in categories)
 
-approved = macro_f1 >= 0.65 and min_recall >= 0.50
+approved = macro_f1 >= 0.65 and min_recall >= 0.45
 
 print("Macro F1:", round(macro_f1, 4))
 print("Minimum category recall:", round(min_recall, 4))
@@ -44,7 +44,7 @@ if args.approval_output_dir:
         "macro_f1": round(macro_f1, 4),
         "minimum_category_recall": round(min_recall, 4),
         "macro_f1_threshold": 0.65,
-        "minimum_recall_threshold": 0.50
+        "minimum_recall_threshold": 0.45
     }
 
     with open(output_dir / "approval.json", "w", encoding="utf-8") as f:

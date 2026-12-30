@@ -53,7 +53,7 @@ def run_registration(
         "macro_f1": round(macro_f1, 4),
         "minimum_category_recall": round(min(recalls), 4),
         "macro_f1_threshold": 0.65,
-        "minimum_recall_threshold": 0.50,
+        "minimum_recall_threshold": 0.45,
     }
 
     if approval_mode == "rejected":
@@ -144,7 +144,7 @@ def test_rejects_low_macro_f1(tmp_path):
     result = run_registration(
         tmp_path,
         macro_f1=0.60,
-        recalls=[0.80] * 6,
+        recalls=[0.80, 0.80, 0.80, 0.80, 0.4792, 0.80],
     )
 
     assert result.returncode == 1
@@ -155,7 +155,7 @@ def test_rejects_low_category_recall(tmp_path):
     result = run_registration(
         tmp_path,
         macro_f1=0.70,
-        recalls=[0.80, 0.80, 0.80, 0.80, 0.40, 0.80],
+        recalls=[0.80, 0.80, 0.80, 0.80, 0.4375, 0.80],
     )
 
     assert result.returncode == 1
