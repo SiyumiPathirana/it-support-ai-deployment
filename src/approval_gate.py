@@ -4,6 +4,7 @@ import sys
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--metrics-path", required=True)
+parser.add_argument("--approval-output-dir", default=None)
 args = parser.parse_args()
 
 with open(args.metrics_path, "r") as f:
@@ -31,3 +32,22 @@ print("Approval decision:", "PASS" if approved else "FAIL")
 
 if not approved:
     sys.exit(1)
+
+if args.approval_output_dir:
+    from pathlib import Path
+
+    output_dir = Path(args.approval_output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    approval_record = {
+        "approved": True,
+        "macro_f1": round(macro_f1, 4),
+        "minimum_category_recall": round(min_recall, 4),
+        "macro_f1_threshold": 0.65,
+        "minimum_recall_threshold": 0.50
+    }
+
+    with open(output_dir / "approval.json", "w", encoding="utf-8") as f:
+        json.dump(approval_record, f, indent=4)
+
+    print("Approval artifact written: approval.json")

@@ -1,0 +1,49 @@
+$schema: https://azuremlschemas.azureedge.net/latest/commandComponent.schema.json
+
+type: command
+name: it_support_register
+display_name: IT Support Approved Model Registration
+version: 1
+is_deterministic: false
+
+description: >
+  Register an IT support classifier only when
+  evaluation metrics satisfy the approval thresholds.
+
+code: ../src
+
+inputs:
+  model_input:
+    type: uri_folder
+
+  evaluation_input:
+    type: uri_folder
+
+  subscription_id:
+    type: string
+
+  resource_group:
+    type: string
+
+  workspace_name:
+    type: string
+
+environment:
+  image: mcr.microsoft.com/azureml/openmpi4.1.0-ubuntu22.04
+  conda_file:
+    channels:
+      - conda-forge
+    dependencies:
+      - python=3.10
+      - pip
+      - pip:
+          - azure-ai-ml
+          - azure-identity
+
+command: >-
+  python register_approved_model.py
+  --model-path ${{inputs.model_input}}/model.joblib
+  --metrics-path ${{inputs.evaluation_input}}/metrics.json
+  --subscription-id ${{inputs.subscription_id}}
+  --resource-group ${{inputs.resource_group}}
+  --workspace-name ${{inputs.workspace_name}}
