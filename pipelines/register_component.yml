@@ -3,7 +3,7 @@ $schema: https://azuremlschemas.azureedge.net/latest/commandComponent.schema.jso
 type: command
 name: it_support_register
 display_name: IT Support Approved Model Registration
-version: 1
+version: 2
 is_deterministic: false
 
 description: >

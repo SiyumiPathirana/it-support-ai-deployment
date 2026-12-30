@@ -3,7 +3,7 @@ $schema: https://azuremlschemas.azureedge.net/latest/commandComponent.schema.jso
 type: command
 name: it_support_approval_gate
 display_name: IT Support Model Approval Gate
-version: 2
+version: 3
 
 description: >
   Check model evaluation metrics against provisional
