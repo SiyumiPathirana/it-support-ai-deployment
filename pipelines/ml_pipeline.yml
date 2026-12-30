@@ -9,6 +9,9 @@ description: >
   enforce provisional approval thresholds, and register
   only models that pass the approval gate.
 
+identity:
+  type: managed
+
 settings:
   default_compute: azureml:cpu-it-support-dev
   default_datastore: azureml:workspaceblobstore
