@@ -18,7 +18,7 @@ settings:
 jobs:
   train:
     type: command
-    component: azureml:it_support_train:1
+    component: azureml:it_support_train:2
 
     inputs:
       train_data:
