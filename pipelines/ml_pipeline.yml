@@ -6,7 +6,8 @@ experiment_name: it-support-ml-pipeline
 
 description: >
   Train and evaluate the IT support ticket classifier,
-  then enforce the provisional model approval gate.
+  enforce provisional approval thresholds, and register
+  only models that pass the approval gate.
 
 settings:
   default_compute: azureml:cpu-it-support-dev
@@ -15,7 +16,6 @@ settings:
   force_rerun: false
 
 jobs:
-
   train:
     type: command
     component: azureml:it_support_train:1
@@ -50,3 +50,27 @@ jobs:
         type: uri_folder
         path: ${{parent.jobs.evaluate.outputs.evaluation_output}}
         mode: ro_mount
+
+  register:
+    type: command
+    component: azureml:it_support_register:1
+
+    inputs:
+      model_input:
+        type: uri_folder
+        path: ${{parent.jobs.train.outputs.model_output}}
+        mode: ro_mount
+
+      evaluation_input:
+        type: uri_folder
+        path: ${{parent.jobs.evaluate.outputs.evaluation_output}}
+        mode: ro_mount
+
+      approval_input:
+        type: uri_folder
+        path: ${{parent.jobs.approval_gate.outputs.approval_output}}
+        mode: ro_mount
+
+      subscription_id: "8b32b264-0b11-495c-b873-d61de79cbb6c"
+      resource_group: "rg-it-support-ai-dev"
+      workspace_name: "mlw-it-support-ai-dev"
