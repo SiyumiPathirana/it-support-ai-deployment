@@ -3,7 +3,7 @@ $schema: https://azuremlschemas.azureedge.net/latest/commandComponent.schema.jso
 type: command
 name: it_support_train
 display_name: IT Support Model Training
-version: 1
+version: 2
 
 description: Train the baseline IT support ticket classifier.
 
