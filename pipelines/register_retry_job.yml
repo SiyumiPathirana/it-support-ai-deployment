@@ -1,0 +1,44 @@
+$schema: https://azuremlschemas.azureedge.net/latest/pipelineJob.schema.json
+
+type: pipeline
+display_name: it-support-registration-retry-01
+experiment_name: it-support-ml-pipeline
+
+description: >
+  Retry guarded registration using existing model,
+  evaluation, and approval artifacts from the
+  previously approved development pipeline.
+
+identity:
+  type: managed
+
+settings:
+  default_compute: azureml:cpu-it-support-dev
+  default_datastore: azureml:workspaceblobstore
+  continue_on_step_failure: false
+  force_rerun: true
+
+jobs:
+  register:
+    type: command
+    component: azureml:it_support_register:2
+
+    inputs:
+      model_input:
+        type: uri_folder
+        path: azureml:azureml_d930bb01-68d4-4ef7-a3ab-2e69ceff761d_output_data_model_output:1
+        mode: ro_mount
+
+      evaluation_input:
+        type: uri_folder
+        path: azureml:azureml_04b4ad93-d8be-4ef2-bfa9-9a43132b2671_output_data_evaluation_output:1
+        mode: ro_mount
+
+      approval_input:
+        type: uri_folder
+        path: azureml:azureml_55b11f68-37c1-4f88-96a4-9151d54211c0_output_data_approval_output:1
+        mode: ro_mount
+
+      subscription_id: "8b32b264-0b11-495c-b873-d61de79cbb6c"
+      resource_group: "rg-it-support-ai-dev"
+      workspace_name: "mlw-it-support-ai-dev"
