@@ -43,7 +43,7 @@ jobs:
 
   approval_gate:
     type: command
-    component: azureml:it_support_approval_gate:1
+    component: azureml:it_support_approval_gate:2
 
     inputs:
       evaluation_input:
