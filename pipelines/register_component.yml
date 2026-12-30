@@ -19,6 +19,9 @@ inputs:
   evaluation_input:
     type: uri_folder
 
+  approval_input:
+    type: uri_folder
+
   subscription_id:
     type: string
 
@@ -44,6 +47,7 @@ command: >-
   python register_approved_model.py
   --model-path ${{inputs.model_input}}/model.joblib
   --metrics-path ${{inputs.evaluation_input}}/metrics.json
+  --approval-path ${{inputs.approval_input}}/approval.json
   --subscription-id ${{inputs.subscription_id}}
   --resource-group ${{inputs.resource_group}}
   --workspace-name ${{inputs.workspace_name}}
