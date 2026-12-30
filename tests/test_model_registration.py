@@ -166,7 +166,7 @@ def test_passing_metrics_reach_model_file_check(tmp_path):
     result = run_registration(
         tmp_path,
         macro_f1=0.70,
-        recalls=[0.80] * 6,
+        recalls=[0.80, 0.80, 0.80, 0.80, 0.4792, 0.80],
     )
 
     assert result.returncode != 0
