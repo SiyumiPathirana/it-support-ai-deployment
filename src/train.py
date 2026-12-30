@@ -4,7 +4,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
-from sklearn.pipeline import Pipeline
+from sklearn.pipeline import Pipeline, FeatureUnion
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 
@@ -26,12 +26,21 @@ def main():
         raise ValueError("Training dataset contains missing values")
 
     model = Pipeline([
-        ("tfidf", TfidfVectorizer(
-            ngram_range=(1, 2),
-            min_df=2
-        )),
+        ("features", FeatureUnion([
+            ("word", TfidfVectorizer(
+                ngram_range=(1, 2),
+                min_df=2,
+                sublinear_tf=True
+            )),
+            ("char", TfidfVectorizer(
+                analyzer="char_wb",
+                ngram_range=(3, 5),
+                min_df=2,
+                sublinear_tf=True
+            ))
+        ])),
         ("classifier", LogisticRegression(
-            max_iter=1000,
+            max_iter=1500,
             class_weight="balanced",
             random_state=42
         ))
@@ -44,7 +53,7 @@ def main():
 
     joblib.dump(model, output_dir / "model.joblib")
 
-    print("Model trained successfully")
+    print("Combined model trained successfully")
     print("Training records:", len(df))
     print("Model saved:", output_dir / "model.joblib")
 
