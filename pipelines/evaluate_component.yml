@@ -1,0 +1,39 @@
+$schema: https://azuremlschemas.azureedge.net/latest/commandComponent.schema.json
+
+type: command
+name: it_support_evaluate
+display_name: IT Support Model Evaluation
+version: 1
+
+description: Evaluate the IT support classifier and save metrics.
+
+code: ../src
+
+inputs:
+  model_input:
+    type: uri_folder
+  test_data:
+    type: uri_file
+
+outputs:
+  evaluation_output:
+    type: uri_folder
+
+environment:
+  image: mcr.microsoft.com/azureml/openmpi4.1.0-ubuntu22.04
+  conda_file:
+    channels:
+      - conda-forge
+    dependencies:
+      - python=3.10
+      - pip
+      - pip:
+          - pandas
+          - scikit-learn
+          - joblib
+
+command: >-
+  python evaluate.py
+  --model-path ${{inputs.model_input}}/model.joblib
+  --test-data ${{inputs.test_data}}
+  --output-dir ${{outputs.evaluation_output}}
