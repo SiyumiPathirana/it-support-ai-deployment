@@ -1,0 +1,52 @@
+$schema: https://azuremlschemas.azureedge.net/latest/pipelineJob.schema.json
+
+type: pipeline
+display_name: it-support-ml-pipeline
+experiment_name: it-support-ml-pipeline
+
+description: >
+  Train and evaluate the IT support ticket classifier,
+  then enforce the provisional model approval gate.
+
+settings:
+  default_compute: azureml:cpu-it-support-dev
+  default_datastore: azureml:workspaceblobstore
+  continue_on_step_failure: false
+  force_rerun: false
+
+jobs:
+
+  train:
+    type: command
+    component: azureml:it_support_train:1
+
+    inputs:
+      train_data:
+        type: uri_file
+        path: azureml:it_support_train_data:1
+        mode: ro_mount
+
+  evaluate:
+    type: command
+    component: azureml:it_support_evaluate:1
+
+    inputs:
+      model_input:
+        type: uri_folder
+        path: ${{parent.jobs.train.outputs.model_output}}
+        mode: ro_mount
+
+      test_data:
+        type: uri_file
+        path: azureml:it_support_test_data:1
+        mode: ro_mount
+
+  approval_gate:
+    type: command
+    component: azureml:it_support_approval_gate:1
+
+    inputs:
+      evaluation_input:
+        type: uri_folder
+        path: ${{parent.jobs.evaluate.outputs.evaluation_output}}
+        mode: ro_mount
