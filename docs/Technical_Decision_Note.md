@@ -1,71 +1,58 @@
 # Technical Decision Note
 
-**Project:** AI-Assisted IT Support Ticket Management
+**Project:** AI-Assisted IT Support Ticket Management  
+**Assessment:** Applied AI Deployment  
+**Author:** Siyumi Pathirana
 
 ## 1. Architecture and Implementation Decisions
 
-The prototype uses Azure Machine Learning to train, evaluate, register, and deploy a custom text-classification model for six IT support ticket categories. A separate Gemini foundation model integration generates draft troubleshooting responses.
+The prototype integrates a custom Azure Machine Learning (Azure ML) ticket classifier with a Google Gemini foundation model through a local Streamlit application. Azure ML manages model training, evaluation, registration, and authenticated inference, while Gemini generates draft troubleshooting responses using the predicted ticket category and ticket description.
 
-The architecture separates model development, evaluation, approval, deployment, and inference to support controlled releases. The implementation uses Python, Azure ML components, GitHub Actions, and authenticated inference.
+The classifier combines word- and character-level TF-IDF features with balanced Logistic Regression to classify tickets into six IT support categories. This lightweight approach was selected for its suitability for text classification and manageable cloud resource requirements.
 
-## 2. Model Evaluation, Registration, and Release
+The implementation separates model development, approval, registration, and deployment. GitHub Actions provides manually triggered CI/CD verification and controlled deployment using Azure OpenID Connect (OIDC) authentication. The deployed Azure ML endpoint uses key-based authentication for development inference.
 
-The classification model is evaluated using accuracy, macro F1-score, and minimum category recall. Macro F1 measures performance across categories, while minimum category recall identifies poorly performing ticket categories.
+## 2. Model Registration and Release Criteria
 
-The model approval criteria are:
+The Azure ML pipeline defines four stages: training, evaluation, approval gating, and registration. Model suitability is assessed using accuracy, macro F1-score, and minimum category recall.
 
-- **Macro F1-score:** ≥ 0.65
-- **Minimum category recall:** ≥ 0.45
+The approval requirements are:
 
-Both thresholds must be satisfied for approval.
+- **Macro F1-score ≥ 0.65**
+- **Minimum category recall ≥ 0.45**
 
-The automated approval gate rejects models that fail either criterion. The registration script independently rechecks these thresholds and verifies consistency between evaluation metrics and approval evidence, reducing the risk of unauthorized model registration.
+Both thresholds must be satisfied. A failing model is rejected before approved registration. The registration script independently checks the evaluation metrics, approval artifact, thresholds, and model file before registering a model.
 
-Approved models are versioned in Azure Machine Learning. A separate GitHub Actions CI/CD workflow manages deployment and verification rather than automatically deploying every trained model.
+The original pipeline encountered authentication issues during registration. Registration was subsequently completed through a separate guarded process. The approved model, `it-support-ticket-classifier:1`, was registered in the Development stage with macro F1 of **0.7494** and minimum category recall of **0.4792**.
+
+The separate GitHub Actions deployment workflow verifies model identity and approval metadata before permitting the controlled blue deployment.
 
 ## 3. Foundation Model Safety Controls
 
-The Gemini foundation model integration generates draft IT support responses using a restricted support-assistant prompt. Generated responses undergo application-level validation before being returned.
+The Streamlit application sends the ticket to the authenticated Azure ML classifier and passes the predicted category to Gemini only after successful classification.
 
-Implemented safety controls include:
+Before Gemini invocation, the assistant validates supported categories and input length, and redacts common email addresses, phone numbers, and password-like values. The prompt treats ticket content as untrusted data and restricts generated advice to basic, reversible troubleshooting steps.
 
-- **PII protection:** Redacting common email addresses, phone numbers, and password-like values before API invocation.
-- **Input validation:** Rejecting unsupported ticket categories, empty inputs, and oversized tickets.
-- **Output validation:** Enforcing response-length limits and checking known unsafe output patterns.
-- **Security guardrails:** Rejecting responses requesting passwords or verification codes or recommending the disabling of security controls.
-- **Safe fallback:** Returning a predefined support message when the API key is missing, the API fails, or output validation fails.
+Generated responses undergo length validation, incomplete-response checks, and known unsafe-pattern checks. Responses requesting passwords or verification codes, or recommending disabling security controls, are rejected.
 
-These controls reduce identifiable risks but do not guarantee detection of every sensitive value or unsafe response.
+These safeguards reduce identifiable risks but do not guarantee detection of all sensitive information or unsafe outputs.
 
 ## 4. Failure Handling and Rollback
 
-Models that fail the defined evaluation criteria are rejected by the approval gate and prevented from proceeding through the approved registration workflow.
+If Azure ML classification fails, the application does not invent a category or invoke Gemini; the ticket is flagged for manual IT support review. If the Gemini API key is missing, the API fails, or the generated response is invalid, the application returns a predefined safe fallback.
 
-Deployment and inference failures are investigated using pipeline execution logs, CI/CD results, and deployment verification evidence.
+For model rollback, the intended procedure is to:
 
-If a newly deployed model performs incorrectly, the proposed rollback procedure is to:
+1. Identify a previously approved model version in the Azure ML registry.
+2. Verify its identity, approval tags, and evaluation thresholds.
+3. Update the deployment configuration to reference that version.
+4. Restore it through a controlled Azure ML deployment procedure.
+5. Verify deployment state, model identity, and authenticated inference.
 
-1. Identify the previously approved model version in the Azure ML registry.
-2. Update the deployment configuration to reference that approved version.
-3. Redeploy the previous version through the controlled CI/CD workflow.
-4. Verify the deployed model version and successful authenticated inference.
-5. Record the rollback verification results as supporting evidence.
+Six local rollback eligibility tests passed, covering approved-model acceptance and rejection of invalid candidates. Only model version 1 was confirmed in the registry, so no live rollback was performed.
 
-A live rollback is not required by the assessment. This procedure describes the intended recovery strategy rather than a rollback already performed.
+## 5. Verification and Reproducibility
 
-## 5. Verification and Evidence
+The repository includes version-controlled Azure ML pipeline components, GitHub Actions workflows, deployment configuration, source code, safety tests, rollback tests, and supporting evidence. Live authenticated classification and Gemini response generation were demonstrated through the integrated Streamlit prototype.
 
-The repository contains supporting evidence for:
-
-- Azure ML training and evaluation pipeline execution.
-- Model approval-gate pass and failure scenarios.
-- Model registration and versioning.
-- GitHub Actions CI/CD deployment and verification.
-- Authenticated inference against the deployed ML model.
-- Gemini foundation model integration and safety testing.
-
-The foundation model assistant passed **8 unit tests**, covering PII redaction, input validation, unsafe output rejection, and safe dependency failure handling.
-
-A live Gemini API test also successfully generated a structured support response for a synthetic Microsoft Outlook ticket.
-
-Together, these implementation and verification activities demonstrate a controlled approach to deploying and consuming machine learning and foundation model capabilities.
+Azure online endpoint resources can be removed after evidence collection to minimize student subscription costs, while retaining the registered model, configuration, source code, and demonstration evidence.
