@@ -10,11 +10,12 @@ on:
         type: string
 
 permissions:
+  id-token: write
   contents: read
 
 jobs:
   validate-deployment-request:
-    name: Validate deployment request
+    name: Validate deployment request and Azure login
     runs-on: ubuntu-latest
 
     steps:
@@ -25,11 +26,25 @@ jobs:
         env:
           MODEL_VERSION: ${{ inputs.model_version }}
         run: |
-          if ! [[ "$MODEL_VERSION" =~ ^[0-9]+$ ]]; then
+          if ! [[ "$MODEL_VERSION" =~ ^[1-9][0-9]*$ ]]; then
             echo "Invalid model version"
             exit 1
           fi
 
           echo "Requested model version: $MODEL_VERSION"
-          echo "Deployment validation stage completed."
-          echo "No Azure resources have been deployed."
+
+      - name: Login to Azure using OIDC
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Verify Azure authentication
+        run: |
+          az account show \
+            --query "{subscription:name,id:id,tenantId:tenantId}" \
+            -o json
+
+          echo "Azure OIDC authentication successful."
+          echo "No Azure resources were deployed."
