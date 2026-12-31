@@ -4,7 +4,7 @@ import re
 from google import genai
 
 
-MODEL = "models/gemini-4-hydrogen"
+MODEL = "gemini-3.8-flash"
 
 
 SAFE_FALLBACK = (
