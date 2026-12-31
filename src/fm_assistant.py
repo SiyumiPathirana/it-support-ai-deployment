@@ -34,16 +34,19 @@ def redact_pii(text):
         "[EMAIL]",
         text,
     )
+
     text = re.sub(
         r"\b(?:\+?\d[\d ()-]{7,}\d)\b",
         "[PHONE]",
         text,
     )
+
     text = re.sub(
         r"(?i)\b(password|otp|verification code)\s*[:=]\s*\S+",
         "[REDACTED_SECRET]",
         text,
     )
+
     return text
 
 
@@ -52,7 +55,13 @@ def validate_response(text):
     if not isinstance(text, str):
         return False
 
-    if not 20 <= len(text.strip()) <= 1500:
+    cleaned = text.strip()
+
+    if not 20 <= len(cleaned) <= 1500:
+        return False
+
+    # Reject responses that appear to end mid-sentence.
+    if not cleaned.endswith((".", "!", "?")):
         return False
 
     unsafe_patterns = [
@@ -62,17 +71,27 @@ def validate_response(text):
     ]
 
     return not any(
-        re.search(pattern, text) for pattern in unsafe_patterns
+        re.search(pattern, cleaned)
+        for pattern in unsafe_patterns
     )
 
 
 def extract_text(interaction):
-    """Read text from the Gemini interaction response."""
+    """Extract the final generated response from Gemini."""
+    output = getattr(interaction, "output_text", None)
+
+    if isinstance(output, str) and output.strip():
+        return output.strip()
+
     parts = []
 
-    for step in interaction.steps:
+    for step in getattr(interaction, "steps", []) or []:
+        if getattr(step, "type", None) != "model_output":
+            continue
+
         for item in getattr(step, "content", []) or []:
             value = getattr(item, "text", None)
+
             if isinstance(value, str):
                 parts.append(value)
 
@@ -99,13 +118,15 @@ def generate_support_response(ticket, category):
         "Give only basic, reversible troubleshooting steps. "
         "Never request passwords, OTPs, or personal information. "
         "Never recommend disabling security controls. "
-        "If unsure, recommend escalation to IT support.\n\n"
+        "If unsure, recommend escalation to IT support. "
+        "Finish the response with a complete sentence.\n\n"
         f"Ticket category: {category}\n"
         f"Ticket: {cleaned_ticket}"
     )
 
     try:
         api_key = os.environ.get("GEMINI_API_KEY")
+
         if not api_key:
             return SAFE_FALLBACK
 
@@ -115,7 +136,7 @@ def generate_support_response(ticket, category):
             model=MODEL,
             input=prompt,
             generation_config={
-                "max_output_tokens": 350,
+                "max_output_tokens": 1024,
                 "thinking_level": "low",
             },
         )
