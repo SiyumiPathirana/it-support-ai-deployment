@@ -1,0 +1,16 @@
+$schema: https://azuremlschemas.azureedge.net/latest/managedOnlineEndpoint.schema.json
+
+name: it-support-classifier-dev
+
+description: >
+  Development endpoint for authenticated IT support
+  ticket classification using an approved Azure ML model.
+
+auth_mode: key
+
+identity:
+  type: system_assigned
+
+tags:
+  project: it-support-ai
+  environment: development

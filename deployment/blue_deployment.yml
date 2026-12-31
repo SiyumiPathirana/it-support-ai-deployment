@@ -1,0 +1,23 @@
+$schema: https://azuremlschemas.azureedge.net/latest/managedOnlineDeployment.schema.json
+
+name: blue
+endpoint_name: it-support-classifier-dev
+
+description: >
+  Development deployment of the approved IT support
+  ticket classifier, model version 1.
+
+model: azureml:it-support-ticket-classifier:1
+
+code_configuration:
+  code: .
+  scoring_script: score.py
+
+environment:
+  image: mcr.microsoft.com/azureml/openmpi4.1.0-ubuntu22.04
+  conda_file: conda.yml
+
+instance_type: Standard_DS3_v2
+instance_count: 1
+
+app_insights_enabled: false

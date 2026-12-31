@@ -1,0 +1,15 @@
+name: it-support-inference
+
+channels:
+  - conda-forge
+
+dependencies:
+  - python=3.10
+  - pip
+  - pip:
+      - pandas==2.3.3
+      - scikit-learn==1.7.2
+      - joblib==1.6.0
+      - numpy==2.2.6
+      - scipy==1.15.3
+      - azureml-inference-server-http
