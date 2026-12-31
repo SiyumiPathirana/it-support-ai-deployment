@@ -48,3 +48,20 @@ jobs:
 
           echo "Azure OIDC authentication successful."
           echo "No Azure resources were deployed."
+
+      - name: Verify registered Azure ML model
+        env:
+          MODEL_VERSION: ${{ inputs.model_version }}
+        run: |
+          az extension add --name ml --yes
+
+          az ml model show \
+            --name it-support-ticket-classifier \
+            --version "$MODEL_VERSION" \
+            --resource-group rg-it-support-ai-dev \
+            --workspace-name mlw-it-support-ai-dev \
+            --query "{name:name,version:version,stage:stage,type:type}" \
+            -o json
+
+          echo "Registered model version verified."
+          echo "No deployment has been created."
