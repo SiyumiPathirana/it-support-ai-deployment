@@ -106,6 +106,8 @@ jobs:
               sys.exit(1)
 
           print("PASS: Registered model approval tags verified.")
+          print(f"Macro F1: {macro_f1:.4f}")
+          print(f"Minimum recall: {min_recall:.4f}")
           PY
 
       - name: Check deployment configuration
@@ -127,39 +129,49 @@ jobs:
           print("PASS: Required deployment files exist.")
           PY
 
-      - name: Check endpoint does not already exist
+      - name: Verify existing endpoint
         run: |
-          if az ml online-endpoint show \
+          state=$(az ml online-endpoint show \
             --name it-support-classifier-dev \
+            --resource-group rg-it-support-ai-dev \
+            --workspace-name mlw-it-support-ai-dev \
+            --query "provisioning_state" \
+            -o tsv)
+
+          if [[ "$state" != "Succeeded" ]]; then
+            echo "BLOCKED: Existing endpoint is not ready. State: $state"
+            exit 1
+          fi
+
+          echo "PASS: Existing endpoint is ready."
+
+      - name: Check blue deployment does not already exist
+        run: |
+          if az ml online-deployment show \
+            --name blue \
+            --endpoint-name it-support-classifier-dev \
             --resource-group rg-it-support-ai-dev \
             --workspace-name mlw-it-support-ai-dev \
             --only-show-errors \
             -o none 2>/dev/null; then
-            echo "BLOCKED: Endpoint already exists. Review it before proceeding."
+            echo "BLOCKED: Blue deployment already exists."
             exit 1
           fi
 
-          echo "Endpoint not found; creation may proceed if explicitly authorized."
+          echo "PASS: No existing blue deployment."
 
       - name: Check-only result
         if: ${{ inputs.operation == 'CHECK_ONLY' }}
         run: |
           echo "CHECK_ONLY completed."
-          echo "No endpoint or deployment was created."
-
-      - name: Create Azure ML endpoint
-        if: ${{ inputs.operation == 'DEPLOY' }}
-        run: |
-          az ml online-endpoint create \
-            --file deployment/endpoint.yml \
-            --resource-group rg-it-support-ai-dev \
-            --workspace-name mlw-it-support-ai-dev
+          echo "No new Azure resources were created."
 
       - name: Create blue deployment
         if: ${{ inputs.operation == 'DEPLOY' }}
         run: |
           az ml online-deployment create \
             --file deployment/blue_deployment.yml \
+            --endpoint-name it-support-classifier-dev \
             --resource-group rg-it-support-ai-dev \
             --workspace-name mlw-it-support-ai-dev \
             --all-traffic
@@ -167,10 +179,19 @@ jobs:
       - name: Verify deployment
         if: ${{ inputs.operation == 'DEPLOY' }}
         run: |
-          az ml online-deployment show \
+          state=$(az ml online-deployment show \
             --name blue \
             --endpoint-name it-support-classifier-dev \
             --resource-group rg-it-support-ai-dev \
             --workspace-name mlw-it-support-ai-dev \
-            --query "{name:name,state:provisioning_state}" \
-            -o json
+            --query "provisioning_state" \
+            -o tsv)
+
+          echo "Blue deployment state: $state"
+
+          if [[ "$state" != "Succeeded" ]]; then
+            echo "Deployment verification failed."
+            exit 1
+          fi
+
+          echo "PASS: Blue deployment provisioned successfully."
