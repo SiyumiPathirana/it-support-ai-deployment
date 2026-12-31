@@ -1,0 +1,176 @@
+name: Provision IT Support Endpoint
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_version:
+        description: "Registered model version"
+        required: true
+        default: "1"
+        type: string
+      operation:
+        description: "CHECK_ONLY does not create resources"
+        required: true
+        default: "CHECK_ONLY"
+        type: choice
+        options:
+          - CHECK_ONLY
+          - DEPLOY
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: it-support-endpoint-provisioning
+  cancel-in-progress: false
+
+jobs:
+  provision:
+    name: Check and provision approved model
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate request
+        env:
+          MODEL_VERSION: ${{ inputs.model_version }}
+          OPERATION: ${{ inputs.operation }}
+        run: |
+          if [[ "$MODEL_VERSION" != "1" ]]; then
+            echo "BLOCKED: Deployment YAML currently supports only model version 1."
+            exit 1
+          fi
+
+          if [[ "$OPERATION" != "CHECK_ONLY" && "$OPERATION" != "DEPLOY" ]]; then
+            echo "BLOCKED: Invalid operation."
+            exit 1
+          fi
+
+          echo "Model version: $MODEL_VERSION"
+          echo "Operation: $OPERATION"
+
+      - name: Login to Azure using OIDC
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install Azure ML CLI
+        run: |
+          az extension add --name ml --yes
+
+      - name: Verify model approval
+        env:
+          MODEL_VERSION: ${{ inputs.model_version }}
+        run: |
+          az ml model show \
+            --name it-support-ticket-classifier \
+            --version "$MODEL_VERSION" \
+            --resource-group rg-it-support-ai-dev \
+            --workspace-name mlw-it-support-ai-dev \
+            -o json > model_metadata.json
+
+          python - <<'PY'
+          import json
+          import math
+          import os
+          import sys
+
+          with open("model_metadata.json", encoding="utf-8") as f:
+              model = json.load(f)
+
+          tags = model.get("tags") or {}
+
+          try:
+              macro_f1 = float(tags["macro_f1"])
+              min_recall = float(tags["minimum_recall"])
+
+              valid = (
+                  model.get("name") == "it-support-ticket-classifier"
+                  and str(model.get("version")) == os.environ["MODEL_VERSION"]
+                  and tags.get("approval_gate") == "passed"
+                  and math.isfinite(macro_f1)
+                  and math.isfinite(min_recall)
+                  and macro_f1 >= 0.65
+                  and min_recall >= 0.45
+              )
+          except (KeyError, ValueError, TypeError):
+              valid = False
+
+          if not valid:
+              print("BLOCKED: Model approval verification failed.")
+              sys.exit(1)
+
+          print("PASS: Registered model approval tags verified.")
+          PY
+
+      - name: Check deployment configuration
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+
+          required = [
+              "deployment/endpoint.yml",
+              "deployment/blue_deployment.yml",
+              "deployment/conda.yml",
+              "deployment/score.py",
+          ]
+
+          for filename in required:
+              if not Path(filename).is_file():
+                  raise SystemExit(f"Missing deployment file: {filename}")
+
+          print("PASS: Required deployment files exist.")
+          PY
+
+      - name: Check endpoint does not already exist
+        run: |
+          if az ml online-endpoint show \
+            --name it-support-classifier-dev \
+            --resource-group rg-it-support-ai-dev \
+            --workspace-name mlw-it-support-ai-dev \
+            --only-show-errors \
+            -o none 2>/dev/null; then
+            echo "BLOCKED: Endpoint already exists. Review it before proceeding."
+            exit 1
+          fi
+
+          echo "Endpoint not found; creation may proceed if explicitly authorized."
+
+      - name: Check-only result
+        if: ${{ inputs.operation == 'CHECK_ONLY' }}
+        run: |
+          echo "CHECK_ONLY completed."
+          echo "No endpoint or deployment was created."
+
+      - name: Create Azure ML endpoint
+        if: ${{ inputs.operation == 'DEPLOY' }}
+        run: |
+          az ml online-endpoint create \
+            --file deployment/endpoint.yml \
+            --resource-group rg-it-support-ai-dev \
+            --workspace-name mlw-it-support-ai-dev
+
+      - name: Create blue deployment
+        if: ${{ inputs.operation == 'DEPLOY' }}
+        run: |
+          az ml online-deployment create \
+            --file deployment/blue_deployment.yml \
+            --resource-group rg-it-support-ai-dev \
+            --workspace-name mlw-it-support-ai-dev \
+            --all-traffic
+
+      - name: Verify deployment
+        if: ${{ inputs.operation == 'DEPLOY' }}
+        run: |
+          az ml online-deployment show \
+            --name blue \
+            --endpoint-name it-support-classifier-dev \
+            --resource-group rg-it-support-ai-dev \
+            --workspace-name mlw-it-support-ai-dev \
+            --query "{name:name,state:provisioning_state}" \
+            -o json
