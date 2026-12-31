@@ -64,4 +64,55 @@ jobs:
             -o json
 
           echo "Registered model version verified."
-          echo "No deployment has been created."
+
+      - name: Enforce model approval gate
+        env:
+          MODEL_VERSION: ${{ inputs.model_version }}
+        run: |
+          az ml model show \
+            --name it-support-ticket-classifier \
+            --version "$MODEL_VERSION" \
+            --resource-group rg-it-support-ai-dev \
+            --workspace-name mlw-it-support-ai-dev \
+            -o json > model_metadata.json
+
+          python - <<'PY'
+          import json
+          import math
+          import os
+          import sys
+
+          with open("model_metadata.json", encoding="utf-8") as f:
+              model = json.load(f)
+
+          tags = model.get("tags") or {}
+          expected_version = os.environ["MODEL_VERSION"]
+
+          try:
+              approved = tags.get("approval_gate") == "passed"
+              name_matches = model.get("name") == "it-support-ticket-classifier"
+              version_matches = str(model.get("version")) == expected_version
+              macro_f1 = float(tags["macro_f1"])
+              min_recall = float(tags["minimum_recall"])
+
+              valid = (
+                  approved
+                  and name_matches
+                  and version_matches
+                  and math.isfinite(macro_f1)
+                  and math.isfinite(min_recall)
+                  and macro_f1 >= 0.65
+                  and min_recall >= 0.45
+              )
+          except (KeyError, TypeError, ValueError):
+              valid = False
+
+          if not valid:
+              print("BLOCKED: Model approval verification failed.")
+              sys.exit(1)
+
+          print("PASS: Registered model meets development approval thresholds.")
+          print(f"Macro F1: {macro_f1:.4f}")
+          print(f"Minimum recall: {min_recall:.4f}")
+          print("No Azure endpoint has been deployed.")
+          PY
