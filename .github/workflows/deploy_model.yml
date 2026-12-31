@@ -1,0 +1,35 @@
+name: IT Support Model Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      model_version:
+        description: "Approved Azure ML model version"
+        required: true
+        default: "1"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate-deployment-request:
+    name: Validate deployment request
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate model version
+        env:
+          MODEL_VERSION: ${{ inputs.model_version }}
+        run: |
+          if ! [[ "$MODEL_VERSION" =~ ^[0-9]+$ ]]; then
+            echo "Invalid model version"
+            exit 1
+          fi
+
+          echo "Requested model version: $MODEL_VERSION"
+          echo "Deployment validation stage completed."
+          echo "No Azure resources have been deployed."
