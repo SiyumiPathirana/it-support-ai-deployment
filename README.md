@@ -529,7 +529,7 @@ Azure resources may incur charges.
 Clone this repository using GitHub Desktop or Git:
 
 ```bash
-git clone <YOUR_REPOSITORY_CLONE_URL>
+git clone <REPOSITORY_CLONE_URL>
 cd it-support-ai-deployment
 ```
 
@@ -575,7 +575,7 @@ GEMINI_API_KEY
 On Windows PowerShell, configure the scoring URI:
 
 ```powershell
-$env:AZURE_ML_SCORING_URI = "<YOUR_AZURE_SCORING_URI>"
+$env:AZURE_ML_SCORING_URI = "<AZURE_SCORING_URI>"
 ```
 
 Enter the Azure endpoint key securely:
